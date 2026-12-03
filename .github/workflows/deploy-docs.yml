@@ -45,7 +45,7 @@ jobs:
         run: npx ng build docs --configuration production --base-href /
 
       - name: Setup Pages
-        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Fix SPA routing for GitHub Pages
         run: cp dist/docs/browser/index.html dist/docs/browser/404.html
