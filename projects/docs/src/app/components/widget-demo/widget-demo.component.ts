@@ -4,6 +4,7 @@ import { LucideChevronDown } from '@lucide/angular';
 import { ErrorMessageComponent, FieldLabelDirective, SanringFieldComponent } from '../ui/field';
 import { InputDirective } from '../ui/input';
 import { SANRING_SELECT_IMPORTS } from '../ui/select';
+import { uniqueId } from '../ui/shared/utils';
 
 type DemoInputMode = 'select' | 'manual';
 type DemoManualInputMode = 'single' | 'range';
@@ -36,6 +37,12 @@ export class WidgetDemoComponent {
   protected manualStartValue = '';
   protected manualEndValue = '';
   protected readonly manualInputPattern = '^\\d{4}-\\d{2}-\\d{2}$';
+
+  // 每個 demo 實例各自一組 id，讓 <label [for]> 明確對到手動輸入的 input（同頁有多個 demo 也不會撞 id）
+  private readonly idPrefix = uniqueId('widget-demo');
+  protected readonly manualInputId = `${this.idPrefix}-manual`;
+  protected readonly manualStartId = `${this.idPrefix}-manual-start`;
+  protected readonly manualEndId = `${this.idPrefix}-manual-end`;
 
   protected displayedResult(): string {
     if (this.demoMode === 'manual') {

@@ -1,4 +1,13 @@
-import { Directive, ElementRef, inject, input, DoCheck, OnDestroy } from '@angular/core';
+import {
+  Directive,
+  ElementRef,
+  Input,
+  inject,
+  input,
+  signal,
+  DoCheck,
+  OnDestroy,
+} from '@angular/core';
 import { cn, uniqueId } from '../shared/utils';
 import { FIELD_SIZE_CLASS } from '../shared/component-styles';
 import { Subject } from 'rxjs';
@@ -26,7 +35,18 @@ export class InputDirective implements SanringFieldControl<string>, DoCheck, OnD
   readonly stateChanges = this.stateChangesSubject.asObservable();
   readonly controlType = FieldType.input;
   focused = false;
-  id = uniqueId('sanring-input');
+
+  // 可由外部指定 id（例如要讓 <label [for]> 明確對到這個 input）；沒指定就自動產生
+  // 用 signal 存，讓 Label 的 computed（經由 Field.inputId）能追蹤到 id 的變化
+  private readonly generatedId = uniqueId('sanring-input');
+  private readonly explicitId = signal<string | undefined>(undefined);
+  @Input()
+  get id(): string {
+    return this.explicitId() || this.generatedId;
+  }
+  set id(value: string | null | undefined) {
+    this.explicitId.set(value || undefined);
+  }
 
   readonly ngControl = inject(NgControl, { optional: true, self: true });
   private readonly el = inject(ElementRef<HTMLInputElement>);

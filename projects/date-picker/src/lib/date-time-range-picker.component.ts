@@ -116,7 +116,10 @@ export class DateTimeRangePickerComponent {
     effect(() => this.engine.setDisabled(this.disabled()));
     effect(() => this.engine.setMonthsToDisplay(this.monthsToDisplay()));
     effect(() => this.engine.setRangeDayCountLimit(this.rangeDayCountLimit()));
-    effect(() => { const vd = this.viewDate(); if (vd !== undefined) this.engine.setViewDate(vd); });
+    effect(() => {
+      const vd = this.viewDate();
+      if (vd !== undefined) this.engine.setViewDate(vd);
+    });
     effect(() => this.timeEngine.setTimePrecision(this.precision()));
     effect(() => this.timeEngine.setTimeGuard(this.timeGuard()));
 
@@ -255,7 +258,10 @@ export class DateTimeRangePickerComponent {
 
   protected adjustStartSeconds(delta: number): void {
     const total =
-      this.startDraftHours() * 3600 + this.startDraftMinutes() * 60 + this.startDraftSeconds() + delta;
+      this.startDraftHours() * 3600 +
+      this.startDraftMinutes() * 60 +
+      this.startDraftSeconds() +
+      delta;
     const normalized = (total + 24 * 3600) % (24 * 3600);
     this.startDraftHours.set(Math.floor(normalized / 3600));
     this.startDraftMinutes.set(Math.floor((normalized % 3600) / 60));

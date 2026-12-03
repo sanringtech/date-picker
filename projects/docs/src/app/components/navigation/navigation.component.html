@@ -14,6 +14,7 @@
       [class.text-muted]="!rla.isActive"
       [class.w-full]="vertical()"
       [class.justify-start]="vertical()"
+      (click)="navigate.emit()"
     >
       {{ item.label }}
     </a>

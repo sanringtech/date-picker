@@ -100,7 +100,10 @@ export class DateGranularityMultiPickerComponent {
     effect(() => this.engine.setDisabled(this.disabled()));
     effect(() => this.engine.setGridColumns(this.granularity() === 'quarter' ? 2 : 3));
     effect(() => this.engine.setYearsToDisplay(this.yearsToDisplay()));
-    effect(() => { const vd = this.viewDate(); if (vd !== undefined) this.engine.setViewDate(vd); });
+    effect(() => {
+      const vd = this.viewDate();
+      if (vd !== undefined) this.engine.setViewDate(vd);
+    });
 
     /** One direction only: external `[(selectedDates)]` writes -> engine. See W1's equivalent comment. */
     effect(() => {

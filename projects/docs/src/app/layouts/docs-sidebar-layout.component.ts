@@ -40,11 +40,8 @@ import { resolveBreadcrumbs } from '../navigation/breadcrumbs';
         選單
       </button>
 
-      <div
-        [class]="(mobileNavOpen() ? 'block' : 'hidden') + ' mb-6 lg:mb-0 lg:block'"
-        (click)="closeMobileNav()"
-      >
-        <app-sidebar [sections]="sections" />
+      <div [class]="(mobileNavOpen() ? 'block' : 'hidden') + ' mb-6 lg:mb-0 lg:block'">
+        <app-sidebar [sections]="sections" (navigate)="closeMobileNav()" />
       </div>
 
       <main class="min-w-0 flex-1">

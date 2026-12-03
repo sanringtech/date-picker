@@ -72,8 +72,8 @@
   </div>
 
   @if (mobileMenuOpen()) {
-    <div class="border-t border-border px-4 py-3 sm:hidden" (click)="closeMobileMenu()">
-      <app-navigation [vertical]="true" />
+    <div class="border-t border-border px-4 py-3 sm:hidden">
+      <app-navigation [vertical]="true" (navigate)="closeMobileMenu()" />
     </div>
   }
 </header>

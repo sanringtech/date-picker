@@ -10,6 +10,7 @@
             [routerLinkActiveOptions]="{ exact: true }"
             class="mb-2 block text-xs font-semibold uppercase tracking-wider no-underline transition-colors hover:text-foreground"
             [class]="sectionRla.isActive ? 'text-foreground' : 'text-muted'"
+            (click)="navigate.emit()"
           >
             {{ section.label }}
           </a>
@@ -32,6 +33,7 @@
                   (rla.isActive ? 'bg-surface-strong text-foreground' : 'text-muted') +
                   ' w-full justify-between no-underline'
                 "
+                (click)="navigate.emit()"
               >
                 {{ item.label }}
                 @if (item.badge === 'soon') {

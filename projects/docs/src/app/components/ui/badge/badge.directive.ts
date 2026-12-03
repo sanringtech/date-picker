@@ -14,7 +14,8 @@ export class BadgeDirective {
 
   protected readonly badgeClass = computed(() => {
     const variants: Record<BadgeVariant, string> = {
-      default: 'border-transparent bg-[var(--sanring-control)] text-[var(--sanring-control-foreground)] hover:opacity-80',
+      default:
+        'border-transparent bg-[var(--sanring-control)] text-[var(--sanring-control-foreground)] hover:opacity-80',
       secondary:
         'border-[var(--sanring-border)] bg-[var(--sanring-surface-strong)] text-[var(--sanring-foreground)] hover:bg-[var(--sanring-active)]',
       destructive: 'border-transparent bg-red-500 text-white hover:bg-red-600',

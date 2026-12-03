@@ -103,7 +103,10 @@ export class DateTimePickerComponent {
     effect(() => this.engine.setDisabled(this.disabled()));
     effect(() => this.engine.setAllowDeselect(this.allowDeselect()));
     effect(() => this.engine.setMonthsToDisplay(this.monthsToDisplay()));
-    effect(() => { const vd = this.viewDate(); if (vd !== undefined) this.engine.setViewDate(vd); });
+    effect(() => {
+      const vd = this.viewDate();
+      if (vd !== undefined) this.engine.setViewDate(vd);
+    });
     effect(() => this.timeEngine.setTimePrecision(this.precision()));
     effect(() => this.timeEngine.setTimeGuard(this.timeGuard()));
 

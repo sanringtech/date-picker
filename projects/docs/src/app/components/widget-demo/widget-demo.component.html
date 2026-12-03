@@ -43,9 +43,10 @@
 
           @if (demoMode === 'manual' && manualInputMode() === 'single') {
             <sanring-field>
-              <label sanringLabel>手動輸入</label>
+              <label sanringLabel [for]="manualInputId">手動輸入</label>
               <input
                 sanringInput
+                [id]="manualInputId"
                 class="w-full"
                 type="text"
                 autocomplete="off"
@@ -60,9 +61,10 @@
           @if (demoMode === 'manual' && manualInputMode() === 'range') {
             <div class="grid w-full gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
               <sanring-field>
-                <label sanringLabel>起始日期</label>
+                <label sanringLabel [for]="manualStartId">起始日期</label>
                 <input
                   sanringInput
+                  [id]="manualStartId"
                   class="w-full"
                   type="text"
                   autocomplete="off"
@@ -81,9 +83,10 @@
               >
 
               <sanring-field>
-                <label sanringLabel>結束日期</label>
+                <label sanringLabel [for]="manualEndId">結束日期</label>
                 <input
                   sanringInput
+                  [id]="manualEndId"
                   class="w-full"
                   type="text"
                   autocomplete="off"
