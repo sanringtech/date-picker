@@ -1,0 +1,26 @@
+version: 2
+updates:
+  # npm workspaces（根目錄 package.json + package-lock.json，涵蓋 projects/date-picker 與 projects/date-picker-core）
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # major 不進 group，各自開 PR 逐一審查
+    groups:
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  # 讓釘在 SHA 的 action（以及後面 `# vX.Y.Z` 註解）保持最新
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        update-types:
+          - minor
+          - patch

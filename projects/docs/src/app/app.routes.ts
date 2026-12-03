@@ -81,16 +81,16 @@ export const routes: Routes = [
           {
             path: 'widget/granularity-range',
             loadComponent: () =>
-              import(
-                './pages/widget/granularity-range/granularity-range-widget-page.component'
-              ).then((m) => m.GranularityRangeWidgetPageComponent),
+              import('./pages/widget/granularity-range/granularity-range-widget-page.component').then(
+                (m) => m.GranularityRangeWidgetPageComponent,
+              ),
           },
           {
             path: 'widget/granularity-multi',
             loadComponent: () =>
-              import(
-                './pages/widget/granularity-multi/granularity-multi-widget-page.component'
-              ).then((m) => m.GranularityMultiWidgetPageComponent),
+              import('./pages/widget/granularity-multi/granularity-multi-widget-page.component').then(
+                (m) => m.GranularityMultiWidgetPageComponent,
+              ),
           },
           {
             path: 'widget/time',

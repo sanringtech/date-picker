@@ -14,12 +14,15 @@ import { SanringFieldComponent } from './field.component';
 export class LabelDirective {
   readonly class = input<string>('');
 
+  // 可明確指定要對應的控制項 id；沒指定時才用外層 Field 提供的 Input ID
+  readonly for = input<string | undefined>(undefined);
+
   // 注入外層的 Field 容器
   private readonly field = inject(SanringFieldComponent, { optional: true });
 
   // 動態取得 Input 的 ID
   protected readonly forId = computed(() => {
-    return this.field?.inputId ?? null; // 如果沒有被 Field 包住，就不綁定
+    return this.for() || this.field?.inputId || null; // 都沒有就不綁定
   });
 
   // floating 模式下，是否應該浮到上方：有 focus 或 input 有值就要浮起來

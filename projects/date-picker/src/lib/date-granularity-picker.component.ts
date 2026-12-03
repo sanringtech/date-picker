@@ -107,7 +107,10 @@ export class DateGranularityPickerComponent {
     effect(() => this.engine.setAllowDeselect(this.allowDeselect()));
     effect(() => this.engine.setGridColumns(this.granularity() === 'quarter' ? 2 : 3));
     effect(() => this.engine.setYearsToDisplay(this.yearsToDisplay()));
-    effect(() => { const vd = this.viewDate(); if (vd !== undefined) this.engine.setViewDate(vd); });
+    effect(() => {
+      const vd = this.viewDate();
+      if (vd !== undefined) this.engine.setViewDate(vd);
+    });
 
     /** One direction only: external `[(selectedDate)]` writes -> engine (+ input text). See W1's equivalent comment for why this isn't a two-way effect pair. */
     effect(() => {

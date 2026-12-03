@@ -87,7 +87,10 @@ export class DateMultiPickerComponent {
     effect(() => this.engine.setLocale(this.locale()));
     effect(() => this.engine.setDisabled(this.disabled()));
     effect(() => this.engine.setMonthsToDisplay(this.monthsToDisplay()));
-    effect(() => { const vd = this.viewDate(); if (vd !== undefined) this.engine.setViewDate(vd); });
+    effect(() => {
+      const vd = this.viewDate();
+      if (vd !== undefined) this.engine.setViewDate(vd);
+    });
 
     /**
      * One direction only: external `[(selectedDates)]` writes -> engine (+ input

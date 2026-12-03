@@ -89,7 +89,10 @@ export class DatePickerComponent {
     effect(() => this.engine.setDisabled(this.disabled()));
     effect(() => this.engine.setAllowDeselect(this.allowDeselect()));
     effect(() => this.engine.setMonthsToDisplay(this.monthsToDisplay()));
-    effect(() => { const vd = this.viewDate(); if (vd !== undefined) this.engine.setViewDate(vd); });
+    effect(() => {
+      const vd = this.viewDate();
+      if (vd !== undefined) this.engine.setViewDate(vd);
+    });
 
     /**
      * One direction only: external `[(selectedDate)]` writes -> engine (+ input
