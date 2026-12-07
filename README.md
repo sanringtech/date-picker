@@ -73,6 +73,22 @@ export const appConfig: ApplicationConfig = {
 };
 ```
 
+Or use a built-in preset (opt-in — still nothing is provided automatically):
+
+```ts
+import {
+  CALENDAR_LOCALE,
+  CALENDAR_LOCALE_EN,
+  CALENDAR_LOCALE_ZH_HANT_TW,
+  calendarLocaleFor,
+  withWeekStartsOn,
+} from '@sanring/date-picker-core';
+
+providers: [{ provide: CALENDAR_LOCALE, useValue: CALENDAR_LOCALE_ZH_HANT_TW }];
+// or, from a language tag, with an explicit fallback and a Monday week start:
+const locale = withWeekStartsOn(calendarLocaleFor(navigator.language) ?? CALENDAR_LOCALE_EN, 1);
+```
+
 ### 2. Mount the directive and render
 
 ```ts
@@ -119,6 +135,58 @@ export class MyCalendarComponent {
 }
 ```
 
+## Day granularity (`granularity: 'day'`)
+
+`day` is handled by `CalendarEngine` + `CalendarGridDirective` (the table above). Since 0.6.0 the day calendar also ships the pieces a typed date field needs:
+
+```ts
+import {
+  CalendarEngine,
+  CALENDAR_LOCALE_ZH_HANT_TW,
+  formatDateText,
+  isWithinBounds,
+  parseDateText,
+} from '@sanring/date-picker-core';
+
+// 1. Locale preset
+engine.setLocale(CALENDAR_LOCALE_ZH_HANT_TW); // weekStartsOn 0, 日一二三四五六, 1月…12月
+
+// 2. Selectable window (inclusive, day granularity). Out-of-range cells get
+//    isDisabled = true (OR-combined with setDisabled matchers); keyboard focus
+//    is clamped so it never lands outside the window.
+engine.setMinDate(new Date(2026, 0, 1));
+engine.setMaxDate(new Date(2026, 11, 31));
+engine.setFocusedDate(engine.selectedDate() ?? new Date()); // e.g. when a popover opens
+isWithinBounds(date, min, max); // pure helper, null = unbounded
+
+// 3. Typed text field
+formatDateText(new Date(2026, 1, 3)); // '2026/02/03'
+parseDateText('2026/2/3'); // { date: 2026-02-03, error: null }
+parseDateText('2026/02/30'); // { date: null, error: 'invalid' }
+parseDateText('2025/12/31', 'yyyy/MM/dd', { min: new Date(2026, 0, 1) }); // { date: null, error: 'min' }
+parseDateText(''); // { date: null, error: null }
+```
+
+### Locale presets
+
+| Export                          | Value                                                                                                                               |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `CALENDAR_LOCALE_ZH_HANT_TW`    | `weekStartsOn: 0`, weekday labels `日 一 二 三 四 五 六`, month labels `1月 … 12月`                                                 |
+| `CALENDAR_LOCALE_EN`            | `weekStartsOn: 0`, weekday labels `Sun … Sat` (short, for 7-column headers), month labels `January … December` (full, for captions) |
+| `calendarLocaleFor(tag)`        | `zh-Hant*` / `zh-TW` / `zh-HK` / `zh-MO` → zh-Hant-TW; `en*` → EN; anything else → `null` (no silent fallback, I4)                  |
+| `withWeekStartsOn(locale, day)` | Frozen copy with a different week start (0 = Sunday … 6 = Saturday); throws on out-of-range values                                  |
+
+Presets are frozen objects. They do not change `CALENDAR_LOCALE`'s Zero-default: the token still has no default factory.
+
+### Text helpers
+
+`formatDateText(date, pattern = 'yyyy/MM/dd')` and `parseDateText(text, pattern = 'yyyy/MM/dd', { min?, max?, disabled? })` are pure functions (no DOM, no timezone conversion; dates are local midnight).
+
+- Tokens: `yyyy` (exactly 4 digits), `MM` / `M` (month), `dd` / `d` (day). Everything else in the pattern is a literal that must match verbatim.
+- Leniency: `MM`/`dd` accept 1 or 2 digits when separated by literals, so `2026/2/3` parses with `yyyy/MM/dd`. When numeric tokens touch (`yyyyMMdd`) they require exactly 2 digits.
+- Impossible dates (`2026/02/30`, `2026/13/01`) → `error: 'invalid'`. Then `'min'`, `'max'`, `'disabled'` are checked in that order.
+- Result invariant: `date` is non-null only when `error` is null and the text was non-empty. Empty text is `{ date: null, error: null }` — "required" is the form's job.
+
 ## API reference
 
 ### `CalendarGridDirective`
@@ -161,6 +229,9 @@ Day/date selection engine. Provided per `CalendarGridDirective` instance. Access
 | `setDisabled`        | `(input: DisabledInput \| undefined): void`   | Set disabled-date matchers. Any existing selection that conflicts is cleared immediately (I2 invariant). |
 | `setAllowDeselect`   | `(allow: boolean): void`                      | Whether re-clicking the selected date clears it (default `true`).                                        |
 | `setLocale`          | `(locale: CalendarLocale \| undefined): void` | Override the injected `CALENDAR_LOCALE` for this instance.                                               |
+| `setMinDate`         | `(date: Date \| null): void`                  | Inclusive lower bound (0.6.0). Out-of-range days are disabled; conflicting selections are cleared (I2).  |
+| `setMaxDate`         | `(date: Date \| null): void`                  | Inclusive upper bound (0.6.0). Same semantics as `setMinDate`.                                           |
+| `setFocusedDate`     | `(date: Date \| null): void`                  | Set keyboard focus (0.6.0); clamped into the bounds, pages the view so the day is visible.               |
 
 #### Action methods
 
@@ -174,14 +245,16 @@ Day/date selection engine. Provided per `CalendarGridDirective` instance. Access
 
 #### Read-only signals
 
-| Signal          | Type                      | Description                                                                                  |
-| --------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
-| `monthGrids`    | `Signal<CalendarDay[][]>` | N arrays of exactly 42 cells each (I3 invariant). Recomputes reactively on any state change. |
-| `selectedDate`  | `Signal<Date \| null>`    | Single-mode selection.                                                                       |
-| `selectedRange` | `Signal<DateRange>`       | Committed range (`{ start, end }`). Never mutated during a draft.                            |
-| `isDraftActive` | `Signal<boolean>`         | True while range first endpoint is picked but second is not.                                 |
-| `draftStart`    | `Signal<Date \| null>`    | The pending range start while `isDraftActive` is true.                                       |
-| `focusedDate`   | `Signal<Date \| null>`    | Current keyboard focus cell. Also used as live preview end during a range draft.             |
+| Signal                              | Type                      | Description                                                                                                                                        |
+| ----------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `monthGrids`                        | `Signal<CalendarDay[][]>` | N arrays of exactly 42 cells each (I3 invariant). Recomputes reactively on any state change.                                                       |
+| `selectedDate`                      | `Signal<Date \| null>`    | Single-mode selection.                                                                                                                             |
+| `selectedRange`                     | `Signal<DateRange>`       | Committed range (`{ start, end }`). Never mutated during a draft.                                                                                  |
+| `isDraftActive`                     | `Signal<boolean>`         | True while range first endpoint is picked but second is not.                                                                                       |
+| `draftStart`                        | `Signal<Date \| null>`    | The pending range start while `isDraftActive` is true.                                                                                             |
+| `focusedDate`                       | `Signal<Date \| null>`    | Current keyboard focus cell. Also used as live preview end during a range draft.                                                                   |
+| `minDate` / `maxDate`               | `Signal<Date \| null>`    | Current bounds (0.6.0); `null` = unbounded.                                                                                                        |
+| `canGoPrevMonth` / `canGoNextMonth` | `Signal<boolean>`         | False when the adjacent month is entirely outside the bounds — use to disable nav buttons. `prevMonth()`/`nextMonth()` themselves are not blocked. |
 
 ---
 
@@ -300,11 +373,11 @@ type FocusMoveDirection = 'up' | 'down' | 'left' | 'right' | 'home' | 'end' | 'p
 These are not deferred features — they are outside the engine's service boundary by design:
 
 - Non-Gregorian calendars (lunar, Islamic, Buddhist, ...)
-- Date string parsing or formatting (input/output is always `Date` objects)
+- Locale-aware date string parsing or formatting (month names, locale-specific orders). The engines' input/output is always `Date` objects; since 0.6.0 the standalone, numeric-only `formatDateText()` / `parseDateText()` helpers exist for typed date fields (decision 2026-12-07), but the engines themselves never parse strings.
 - Timezone offset calculation / UTC coercion
 - Decade view
 - Built-in popover / overlay / dropdown chrome
-- Built-in `minDate` / `maxDate` / "can't select past" rules (express these via `DisabledInput`)
+- Built-in "can't select past" / business-day rules. `setMinDate()` / `setMaxDate()` (0.6.0) are an explicit opt-in window with no default — the engine still has no built-in bound of its own; express everything else via `DisabledInput`.
 - Hover / transition state tracking (pure CSS concern)
 - SSR hydration detection or delay compensation
 
@@ -322,7 +395,7 @@ projects/
 ```bash
 ng serve docs                     # docs site with live reload
 ng build date-picker-core              # build library → dist/date-picker-core
-ng test date-picker-core --no-watch    # unit tests + axe-core WAI-ARIA gate (78 tests)
+ng test date-picker-core --no-watch    # unit tests + axe-core WAI-ARIA gate (see `npm test`)
 ng lint                           # ESLint
 npm run format                    # Prettier write
 npm run format:check              # Prettier check

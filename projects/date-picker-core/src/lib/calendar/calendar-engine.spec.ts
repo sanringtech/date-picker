@@ -997,3 +997,163 @@ describe('Range Selection (§4 / Decision 3)', () => {
     });
   });
 });
+
+describe('CalendarEngine min/max bounds', () => {
+  const today = new Date(2026, 2, 15); // Sun 15 Mar 2026
+  const min = new Date(2026, 2, 10);
+  const max = new Date(2026, 2, 20);
+
+  function bounded(): CalendarEngine {
+    const engine = createEngine({ today });
+    engine.setMinDate(min);
+    engine.setMaxDate(max);
+    return engine;
+  }
+
+  it('is unbounded by default (Zero-default)', () => {
+    const engine = createEngine({ today });
+    expect(engine.minDate()).toBeNull();
+    expect(engine.maxDate()).toBeNull();
+    expect(engine.monthGrids()[0].some((c) => c.isDisabled)).toBe(false);
+  });
+
+  it('marks cells outside [min, max] as disabled, inclusive at both ends', () => {
+    const engine = bounded();
+    const grid = engine.monthGrids()[0];
+    const cell = (d: number) => grid.find((c) => isSameDay(c.date, new Date(2026, 2, d)))!;
+    expect(cell(9).isDisabled).toBe(true);
+    expect(cell(10).isDisabled).toBe(false);
+    expect(cell(20).isDisabled).toBe(false);
+    expect(cell(21).isDisabled).toBe(true);
+    expect(engine.isDateDisabled(new Date(2026, 2, 9))).toBe(true);
+  });
+
+  it('OR-combines bounds with the DisabledInput matcher', () => {
+    const engine = bounded();
+    engine.setDisabled(new Date(2026, 2, 12));
+    expect(engine.isDateDisabled(new Date(2026, 2, 12))).toBe(true);
+    expect(engine.isDateDisabled(new Date(2026, 2, 21))).toBe(true);
+    expect(engine.isDateDisabled(new Date(2026, 2, 13))).toBe(false);
+  });
+
+  it('rejects selecting / writing an out-of-range date (I2)', () => {
+    const engine = bounded();
+    engine.selectDate(new Date(2026, 2, 5));
+    expect(engine.selectedDate()).toBeNull();
+    engine.setSelectedDate(new Date(2026, 2, 25));
+    expect(engine.selectedDate()).toBeNull();
+    engine.setSelectedDate(new Date(2026, 2, 12));
+    expect(engine.selectedDate()).toEqual(new Date(2026, 2, 12));
+  });
+
+  it('clears an existing selection that a new bound excludes (I2)', () => {
+    const engine = createEngine({ today });
+    engine.setSelectedDate(new Date(2026, 2, 5));
+    engine.setMinDate(min);
+    expect(engine.selectedDate()).toBeNull();
+
+    engine.setSelectionMode('range');
+    engine.setSelectedRange({ start: new Date(2026, 2, 12), end: new Date(2026, 2, 25) });
+    expect(engine.selectedRange().end).not.toBeNull();
+    engine.setMaxDate(max);
+    expect(engine.selectedRange()).toEqual({ start: null, end: null });
+
+    engine.setSelectionMode('multi');
+    engine.setSelectedDates([new Date(2026, 2, 12), new Date(2026, 2, 19)]);
+    engine.setMaxDate(new Date(2026, 2, 15));
+    expect(engine.selectedDates()).toEqual([new Date(2026, 2, 12)]);
+  });
+
+  it('removing a bound with null re-enables the days', () => {
+    const engine = bounded();
+    engine.setMinDate(null);
+    engine.setMaxDate(null);
+    expect(engine.isDateDisabled(new Date(2000, 0, 1))).toBe(false);
+  });
+
+  it('treats an Invalid Date bound as null', () => {
+    const engine = createEngine({ today });
+    engine.setMinDate(new Date(Number.NaN));
+    expect(engine.minDate()).toBeNull();
+  });
+
+  it('clamps arrow-key focus at the bounds instead of leaving the range', () => {
+    const engine = bounded();
+    engine.setFocusedDate(new Date(2026, 2, 11));
+    engine.moveFocus('up'); // -7 → 4 Mar, below min
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 10));
+    engine.moveFocus('left');
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 10));
+
+    engine.setFocusedDate(new Date(2026, 2, 19));
+    engine.moveFocus('down');
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 20));
+    engine.moveFocus('right');
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 20));
+  });
+
+  it('clamps PageUp/PageDown focus and keeps the clamped day visible', () => {
+    const engine = bounded();
+    engine.setViewDate(new Date(2026, 2, 1));
+    engine.setFocusedDate(new Date(2026, 2, 15));
+    engine.moveFocus('pageup');
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 10));
+    expect(engine.monthGrids()[0][7].date.getMonth()).toBe(2);
+
+    engine.moveFocus('pagedown');
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 20));
+    expect(engine.monthGrids()[0][7].date.getMonth()).toBe(2);
+  });
+
+  it('PageDown still moves normally when the target month is inside the bounds', () => {
+    const engine = createEngine({ today });
+    engine.setMaxDate(new Date(2026, 5, 30));
+    engine.setViewDate(new Date(2026, 2, 1));
+    engine.setFocusedDate(new Date(2026, 2, 31));
+    engine.moveFocus('pagedown');
+    expect(engine.focusedDate()).toEqual(new Date(2026, 3, 30));
+  });
+
+  it('clamps Home/End when the week row straddles a bound', () => {
+    const engine = bounded(); // testLocale weekStartsOn = 1 (Monday)
+    engine.setFocusedDate(new Date(2026, 2, 11)); // Wed; week Mon 9 – Sun 15
+    engine.moveFocus('home');
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 10));
+    engine.setFocusedDate(new Date(2026, 2, 18)); // week Mon 16 – Sun 22
+    engine.moveFocus('end');
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 20));
+  });
+
+  it('setFocusedDate clamps, pages the view and accepts null', () => {
+    const engine = bounded();
+    engine.setViewDate(new Date(2025, 0, 1));
+    engine.setFocusedDate(new Date(2024, 0, 1));
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 10));
+    expect(engine.monthGrids()[0][7].date.getMonth()).toBe(2);
+    expect(engine.monthGrids()[0][7].date.getFullYear()).toBe(2026);
+    engine.setFocusedDate(null);
+    expect(engine.focusedDate()).toBeNull();
+  });
+
+  it('pulls an existing focus back inside when a bound changes', () => {
+    const engine = createEngine({ today });
+    engine.setFocusedDate(new Date(2026, 2, 25));
+    engine.setMaxDate(max);
+    expect(engine.focusedDate()).toEqual(new Date(2026, 2, 20));
+  });
+
+  it('exposes canGoPrevMonth / canGoNextMonth for nav buttons', () => {
+    const engine = bounded();
+    engine.setViewDate(new Date(2026, 2, 1));
+    expect(engine.canGoPrevMonth()).toBe(false);
+    expect(engine.canGoNextMonth()).toBe(false);
+
+    engine.setMinDate(new Date(2026, 1, 28));
+    engine.setMaxDate(new Date(2026, 3, 1));
+    expect(engine.canGoPrevMonth()).toBe(true);
+    expect(engine.canGoNextMonth()).toBe(true);
+
+    engine.setMonthsToDisplay(2); // window Mar–Apr; May is beyond max
+    expect(engine.canGoNextMonth()).toBe(false);
+  });
+});
