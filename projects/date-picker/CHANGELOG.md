@@ -1,5 +1,12 @@
 # @sanring/date-picker-widget
 
+## 1.0.2
+
+### Patch Changes
+
+- Updated dependencies [281c334]
+  - @sanring/date-picker-core@0.6.0
+
 ## 1.0.1
 
 ### Patch Changes

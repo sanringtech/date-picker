@@ -1,6 +1,6 @@
 {
   "name": "@sanring/date-picker-core",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Headless Angular calendar engine — pure logic, zero DOM/CSS assumptions",
   "keywords": [
     "angular",
