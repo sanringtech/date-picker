@@ -5,6 +5,7 @@ import { endOfWeek } from 'date-fns/endOfWeek';
 import { isSameDay } from 'date-fns/isSameDay';
 import { isValid } from 'date-fns/isValid';
 import { startOfWeek } from 'date-fns/startOfWeek';
+import { clampToBounds, isWithinBounds } from '../shared/calendar-bounds';
 import { isDisabledByAny } from '../shared/calendar-disabled';
 import { CALENDAR_LOCALE, CALENDAR_TODAY } from '../shared/calendar.tokens';
 import type {
@@ -81,6 +82,8 @@ export class CalendarEngine {
   private readonly _localeOverride = signal<CalendarLocale | undefined>(undefined);
   private readonly _disabled = signal<DisabledInput | undefined>(undefined);
   private readonly _rangeDayCountLimit = signal<RangeDayCountLimit | undefined>(undefined);
+  private readonly _minDate = signal<Date | null>(null);
+  private readonly _maxDate = signal<Date | null>(null);
   /** M6 / I6: Map<dayKey, Date> — O(1) lookup; value preserves caller's original Date (R2). */
   private readonly _selectedDates = signal<ReadonlyMap<string, Date>>(new Map());
 
@@ -103,6 +106,37 @@ export class CalendarEngine {
   readonly focusedDate = this._focusedDate.asReadonly();
   /** True while the first range endpoint has been picked but the second has not. */
   readonly isDraftActive = computed(() => this._draftStart() !== null);
+  /** Inclusive lower selection bound set via setMinDate(); null = unbounded. */
+  readonly minDate = this._minDate.asReadonly();
+  /** Inclusive upper selection bound set via setMaxDate(); null = unbounded. */
+  readonly maxDate = this._maxDate.asReadonly();
+
+  /**
+   * False when the month before the visible window lies entirely before
+   * minDate — lets a UI disable its "previous month" button. prevMonth()
+   * itself is NOT blocked (programmatic paging stays unrestricted, matching
+   * the pre-bounds behaviour); only keyboard focus is clamped.
+   */
+  readonly canGoPrevMonth = computed(() => {
+    const min = this._minDate();
+    if (min === null) return true;
+    const view = this._viewDate();
+    const lastDayOfPrevMonth = new Date(view.getFullYear(), view.getMonth(), 0);
+    return isWithinBounds(lastDayOfPrevMonth, min, null);
+  });
+
+  /** False when the month after the visible window lies entirely after maxDate. */
+  readonly canGoNextMonth = computed(() => {
+    const max = this._maxDate();
+    if (max === null) return true;
+    const view = this._viewDate();
+    const firstDayAfterWindow = new Date(
+      view.getFullYear(),
+      view.getMonth() + this._monthsToDisplay(),
+      1,
+    );
+    return isWithinBounds(firstDayAfterWindow, null, max);
+  });
 
   /**
    * Decision 8: N parallel 42-cell month grids, sliding window — nextMonth()/
@@ -220,6 +254,53 @@ export class CalendarEngine {
   setDisabled(input: DisabledInput | undefined): void {
     this._disabled.set(input);
 
+    this.purgeDisabledSelections();
+  }
+
+  /**
+   * Inclusive lower bound for selectable days (day granularity; time-of-day
+   * ignored). `null` removes the bound. Days before it are reported by
+   * isDateDisabled() / CalendarDay.isDisabled exactly like a DisabledInput hit
+   * — the two are OR-combined — so Invariant I2 applies: an existing selection
+   * that now falls outside the bounds is cleared, not masked. moveFocus() and
+   * setFocusedDate() clamp keyboard focus into [minDate, maxDate].
+   *
+   * Zero-default: unset means unbounded (constitution §9 "Zero Opinion" —
+   * the engine still has no built-in bound; this is an explicit opt-in).
+   * Invalid Dates are treated as `null`.
+   */
+  setMinDate(date: Date | null): void {
+    this._minDate.set(date !== null && isValid(date) ? date : null);
+    this.purgeDisabledSelections();
+    this.clampFocusIntoBounds();
+  }
+
+  /** Inclusive upper bound for selectable days — see setMinDate(). */
+  setMaxDate(date: Date | null): void {
+    this._maxDate.set(date !== null && isValid(date) ? date : null);
+    this.purgeDisabledSelections();
+    this.clampFocusIntoBounds();
+  }
+
+  /**
+   * Sets keyboard focus directly (e.g. "focus the selected date, or today,
+   * when a popover opens"). The date is clamped into [minDate, maxDate] and
+   * the visible window pages so the focused day is on screen. `null` clears
+   * focus. Focus may land on a DisabledInput-matched day (WAI-ARIA lets
+   * disabled cells be focusable) — only the min/max bounds are hard walls.
+   */
+  setFocusedDate(date: Date | null): void {
+    if (date === null || !isValid(date)) {
+      this._focusedDate.set(null);
+      return;
+    }
+    const target = this.clampFocusTarget(date);
+    this.ensureMonthVisible(target);
+    this._focusedDate.set(target);
+  }
+
+  /** I2 enforcement shared by setDisabled() / setMinDate() / setMaxDate(). */
+  private purgeDisabledSelections(): void {
     const selected = this._selectedDate();
     if (selected !== null && this.isDateDisabled(selected)) {
       this._selectedDate.set(null);
@@ -326,13 +407,18 @@ export class CalendarEngine {
         newViewDate.getMonth() + 1,
         0,
       ).getDate();
-      this._focusedDate.set(
-        new Date(
-          newViewDate.getFullYear(),
-          newViewDate.getMonth(),
-          Math.min(dayOfMonth, daysInNewMonth),
-        ),
+      const candidate = new Date(
+        newViewDate.getFullYear(),
+        newViewDate.getMonth(),
+        Math.min(dayOfMonth, daysInNewMonth),
       );
+      // min/max: never page focus out of bounds — clamp, then make sure the
+      // clamped day is visible (it may sit in the month we just paged away from).
+      const clamped = this.clampFocusTarget(candidate);
+      if (clamped !== candidate) {
+        this.ensureMonthVisible(clamped);
+      }
+      this._focusedDate.set(clamped);
       return;
     }
 
@@ -342,12 +428,13 @@ export class CalendarEngine {
     // Home/End: the week containing the focused date, regardless of which
     // grid(s) render that week — never crosses a month boundary by definition
     // (a calendar week's days are fixed; only which month "owns" each cell varies).
+    // min/max clamp: a week row can straddle a bound.
     if (direction === 'home') {
-      this._focusedDate.set(startOfWeek(baseline, { weekStartsOn }));
+      this._focusedDate.set(this.clampFocusTarget(startOfWeek(baseline, { weekStartsOn })));
       return;
     }
     if (direction === 'end') {
-      this._focusedDate.set(endOfWeek(baseline, { weekStartsOn }));
+      this._focusedDate.set(this.clampFocusTarget(endOfWeek(baseline, { weekStartsOn })));
       return;
     }
 
@@ -367,12 +454,21 @@ export class CalendarEngine {
         break;
     }
 
-    // Page the window one month at a time (Decision 8: nextMonth()/prevMonth()
-    // always shift by exactly one month) until target's month falls inside the
-    // visible [viewDate, viewDate + monthsToDisplay) range. A single ±7-day step
-    // only ever crosses one month boundary, but the loop (rather than assuming
-    // exactly one page) also self-corrects if focus had gone stale relative to
-    // the current view (e.g. after mouse-driven prevMonth()/nextMonth() clicks).
+    // min/max: an arrow step that would leave [minDate, maxDate] stops at the bound.
+    target = this.clampFocusTarget(target);
+    this.ensureMonthVisible(target);
+    this._focusedDate.set(target);
+  }
+
+  /**
+   * Page the window one month at a time (Decision 8: nextMonth()/prevMonth()
+   * always shift by exactly one month) until target's month falls inside the
+   * visible [viewDate, viewDate + monthsToDisplay) range. A single ±7-day step
+   * only ever crosses one month boundary, but the loop (rather than assuming
+   * exactly one page) also self-corrects if focus had gone stale relative to
+   * the current view (e.g. after mouse-driven prevMonth()/nextMonth() clicks).
+   */
+  private ensureMonthVisible(target: Date): void {
     for (;;) {
       const viewDate = this._viewDate();
       const monthsAhead =
@@ -386,7 +482,19 @@ export class CalendarEngine {
         break;
       }
     }
-    this._focusedDate.set(target);
+  }
+
+  /** Same reference when already in bounds (callers rely on that to detect a clamp). */
+  private clampFocusTarget(date: Date): Date {
+    return clampToBounds(date, this._minDate(), this._maxDate());
+  }
+
+  /** After a bound changes, pull an existing focus back inside it (no paging). */
+  private clampFocusIntoBounds(): void {
+    const focused = this._focusedDate();
+    if (focused !== null) {
+      this._focusedDate.set(this.clampFocusTarget(focused));
+    }
   }
 
   /**
@@ -556,8 +664,14 @@ export class CalendarEngine {
     this._selectedDates.set(next);
   }
 
-  /** Supports both direct queries (external, tests) and the engine's own I2 enforcement. */
+  /**
+   * Supports both direct queries (external, tests) and the engine's own I2 enforcement.
+   * True when the date is outside [minDate, maxDate] OR hits the DisabledInput matcher.
+   */
   isDateDisabled(date: Date): boolean {
+    if (!isWithinBounds(date, this._minDate(), this._maxDate())) {
+      return true;
+    }
     const disabled = this._disabled();
     return disabled !== undefined && isDisabledByAny(date, disabled);
   }

@@ -1,4 +1,5 @@
 import { Component, effect, inject, signal, viewChildren } from '@angular/core';
+import { addDays } from 'date-fns/addDays';
 import { format } from 'date-fns/format';
 import { LucideChevronLeft, LucideChevronRight, LucideX } from '@lucide/angular';
 import {
@@ -44,6 +45,17 @@ const SCENARIOS: readonly Scenario[] = [
     configure: (e) => {
       e.setAllowDeselect(false);
       e.setDisabled([isWeekend, summerBreak]);
+    },
+  },
+  {
+    id: 'bounds',
+    title: '可選範圍（min / max，0.6.0）',
+    description:
+      'setMinDate / setMaxDate：今天前 3 天到後 10 天以外的日期一律不可選（與禁用規則 OR 合併），鍵盤焦點也停在範圍邊界、不會移出去。',
+    configure: (e) => {
+      const today = new Date();
+      e.setMinDate(addDays(today, -3));
+      e.setMaxDate(addDays(today, 10));
     },
   },
   {

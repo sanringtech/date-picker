@@ -40,6 +40,7 @@
                             size="icon"
                             type="button"
                             aria-label="上一月"
+                            [disabled]="!grid.engine.canGoPrevMonth()"
                             (click)="grid.engine.prevMonth()"
                           >
                             <svg lucideChevronLeft [size]="18"></svg>
@@ -57,6 +58,7 @@
                             size="icon"
                             type="button"
                             aria-label="下一月"
+                            [disabled]="!grid.engine.canGoNextMonth()"
                             (click)="grid.engine.nextMonth()"
                           >
                             <svg lucideChevronRight [size]="18"></svg>
