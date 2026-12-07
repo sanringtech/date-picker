@@ -4,7 +4,7 @@ feature_id: date-picker
 feature_name: Sanring Headless Date/Calendar Engine (@sanring/date-picker)
 status: accepted
 owner: jack755051
-last_updated: 2026-07-23  # Multi-dates Selection (Decision 11)、Granularity Selection (Decision 12) delta 同步；Programmatic Value Setting (Decision 13)、Range Day-Count Limit (Decision 14) delta 同步；Time-of-Day / Time Adjustment (Decision 15) delta 同步，架構決策由 ADR-0003 拍板（supersede ADR-0002，同日內二次修訂）
+last_updated: 2026-12-07  # 憲法 Decision 16（日粒度文字 helper、opt-in min/max）同步非範圍與範圍清單； Multi-dates Selection (Decision 11)、Granularity Selection (Decision 12) delta 同步；Programmatic Value Setting (Decision 13)、Range Day-Count Limit (Decision 14) delta 同步；Time-of-Day / Time Adjustment (Decision 15) delta 同步，架構決策由 ADR-0003 拍板（supersede ADR-0002，同日內二次修訂）
 related_constitution: .claude/constitutions/date-picker.md
 related_adrs: [.claude/adrs/0001-granularity-selection-architecture.md, .claude/adrs/0002-time-adjustment-architecture.md (superseded), .claude/adrs/0003-time-adjustment-engine-decoupling.md]
 ---
@@ -57,6 +57,7 @@ sanring-ui 及其服務的企業專案（含未來可能導入的 finance / book
 - [ ] 季度起始月可注入參數（比照 `weekStartsOn` 的可注入慣例，處理公曆季度 vs 財年季度歧義）— 對應憲法 §4 粒度選取、Decision 12（M7，是否強制注入或有合理預設值待 owner 拍板，見 Open Questions）
 - [ ] 程式化寫值（Programmatic Value Setting）與使用者互動路徑同規則驗證——命中 Disabled 規則時靜默拒絕、不寫入，且須通過與 `selectDate()` 相同的 §4 狀態機合法轉換檢查，不允許繞過狀態機直接灌值 — 對應憲法 §3 R7、§4 程式化寫值、§7 Decision 13（2026-07-16 delta，里程碑待定，見第 10 節建議與 Open Questions）
 - [ ] Range 選取可注入天數上下限限制——Draft 狀態下終點超出限制時該次選取被拒絕、終點不提交、Draft 維持原起點 — 對應憲法 §3 R8、§4 Range Selection 新增備註、§7 Decision 14（2026-07-16 delta，里程碑待定，見第 10 節建議與 Open Questions）
+- [ ] 日粒度打字型日期欄位支援：opt-in 文字格式化／解析純函式 `formatDateText()`／`parseDateText()`、opt-in `setMinDate()`／`setMaxDate()` 邊界、繁中／英文語系預設常數 — 對應憲法 §1／§9 2026-12-07 更新、Decision 16（0.6.0）
 - [ ] 時/分（Time-of-Day）調整核心引擎與狀態機（已選取日期 → 時間 Draft → confirm 寫入 / 中止回溯舊值），獨立於日期選取的 Draft/Confirm 機制、擁有自己獨立的 guard hook（與 R4 Disabled Dates 平行、互不合併）— 對應憲法 §1 業務目的新增條、R9、§4 時間調整、Decision 15（2026-07-22 delta，M8，架構落地方式已於 2026-07-23 由 ADR-0002 拍板，見第 6/7 節）
 
 > **範圍消歧註記（2026-07-22 delta）**：時/分**不是** `Granularity` 的新成員，不取代、不混入日/月/季/年既有粒度定義（憲法 §1 明文）——本項與既有「粒度選取核心引擎」（M7）為兩個獨立軸，`Granularity` type 本身不因本次 delta 新增 `'time'` 成員。
@@ -64,11 +65,13 @@ sanring-ui 及其服務的企業專案（含未來可能導入的 finance / book
 ### ❌ 非範圍（明確不做，避免 scope creep）
 
 - ❌ 非公曆曆法系統（農曆、伊斯蘭曆、佛曆等）— 憲法 §1
-- ❌ 任何字串解析／格式化（輸入輸出只認 `Date` 物件）— 憲法 §1
+- ⚠️ ~~任何字串解析／格式化（輸入輸出只認 `Date` 物件）— 憲法 §1~~ **2026-12-07 由憲法 Decision 16 部分修訂**：引擎（`CalendarEngine`）輸入輸出仍只認 `Date`；套件另提供 opt-in 純函式 `formatDateText()`／`parseDateText()`（僅數字型 pattern：`yyyy`／`MM`／`M`／`dd`／`d` 加字面分隔符），已移入範圍（0.6.0）。
+- ❌ 月名／星期名等語系文字格式化、時間 token 的字串解析／格式化、引擎直接接受字串輸入 — 憲法 §1、Decision 16
 - ❌ 時區偏移計算與 UTC 強制轉換 — 憲法 §1
 - ⚠️ ~~Year View / Decade View 高階曆法檢視 — 憲法 §1、Decision 8。**這不是「延後到 v2.0」，而是本引擎服務範圍的永久排除項**：憲法明文「不在服務範圍內」，Decision 8 rationale 中「留在未來版本再做」是業務理由的說明性文字，並非交付承諾。若未來業務上真的需要，屬於憲法修訂（supersede）範疇，不在本 PRD 任何 Milestone 中排程（詳見第 10 節說明）。~~ **本條已於 2026-07-15 由憲法 Decision 12 supersede，不再是非範圍項**。Decision 8 原文的「永久排除」判斷已被推翻（理由：市場對標情境變化——現在需正面對標 vue3-datepicker 完整功能集；以及原始工程量評估「會引入另一套完全不同的狀態機」經重新盤點後過於悲觀，實際上與現有日網格結構相似）。Month-picker / Year-picker / Quarter-picker 三項已重新拍板納入服務範圍（見上方 ✅ 範圍清單新增項、憲法 §1／§3 R6／§4 粒度選取／§7 Decision 12），排入 M7（見第 10 節）。本條保留刪除線與原說明文字供歷史追溯，**不直接移除整條**。
 - ❌ Hover / 選取中等過渡態的追蹤 — 憲法 §4 明訂純屬 CSS，引擎不管理
-- ❌ 內建 `minDate`/`maxDate`/「不能選過去」等時效性業務規則 — 憲法 §9 Zero Opinion，100% 委派給外殼透過 Disabled Dates API 表達
+- ❌ 內建「不能選過去」「不能選週末」等時效性業務規則、任何預設邊界 — 憲法 §9 Zero Opinion
+  > **2026-12-07 更新（憲法 Decision 16）**：`minDate`／`maxDate` 不再只能透過 Disabled Dates API 表達——`CalendarEngine` 新增 opt-in 的 `setMinDate()`／`setMaxDate()`（含頭尾、與 Disabled matcher OR 合併、焦點夾在邊界、`canGoPrevMonth`／`canGoNextMonth`），已移入範圍（0.6.0）。未設定時仍無任何邊界，邊界值 100% 由外殼決定。
 - ❌ SSR Hydration 偵測或延遲補償邏輯 — 憲法 §9 明訂職責歸屬呼叫端
 - ❌ 內建彈出容器（Popover/Overlay/Dropdown）與任何預設樣式 — 憲法 R1，這是 DatePicker 外殼的職責，不在本引擎範圍
   > **憲法 Decision 9 更新（2026-07-14 delta）**：此排除項僅止於「本 PRD（Headless Engine 套件）的範圍」，不代表整個產品線放棄 Popover/預設樣式功能——憲法已明確規劃第二個獨立產出物「Composed Widget 層」（見憲法 §6 Glossary、§7 Decision 9）承接這部分需求，其 PRD 尚未建立完整內容（骨架見 `.claude/prds/date-picker-widget.md`，status: draft）。**此性質與 Year/Decade View 的「永久排除」不同**：Year/Decade View 是憲法明文的服務範圍永久排除，Popover/預設樣式則是「規劃在另一份 PRD」，屬於範疇轉移，不是放棄。
@@ -77,6 +80,8 @@ sanring-ui 及其服務的企業專案（含未來可能導入的 finance / book
 > **non-goals 比 goals 更重要** —— 尤其 Year/Decade View 這條，因為業務語言上容易被誤讀成「先做 v1 再做 v2」，實際上憲法定義的是「permanent exclusion」，必須在此明確消歧。同理，Popover/Overlay/預設樣式這條也需要消歧，但方向相反：它不是「永久排除」，而是「規劃在另一份 PRD（Composed Widget 層，見上方憲法 Decision 9 附註）」，尚待團隊排程，不代表本引擎產品線放棄這塊功能。
 >
 > **⚠️ 2026-07-15 更新**：上述「Year/Decade View 是 permanent exclusion 的示範案例」這個判斷本身，已被憲法 Decision 12 supersede——這正好示範了「永久排除」在業務語言上仍然可以被合法推翻，前提是走正式的憲法修訂（supersede）程序，而不是在 PRD 或 Milestone 層級私自擴張範圍（本次由憲法 owner 親自拍板 Decision 12 完成，PRD 才跟進同步，順序未顛倒）。目前非範圍清單中最貼近「permanent exclusion」語意的示範案例，改為：非公曆曆法系統、字串解析/格式化、跨時區動態換算（憲法 §1 三項，未受本次 delta 影響，仍是永久排除）。
+>
+> **⚠️ 2026-12-07 更新**：其中「字串解析/格式化」已由憲法 Decision 16 部分修訂（引擎仍只認 `Date`，另提供 opt-in 數字型文字 helper），同樣是走憲法修訂程序後 PRD 才跟進；非公曆曆法系統、跨時區動態換算仍是永久排除。
 
 ## 4. 使用者故事 (User Stories)
 

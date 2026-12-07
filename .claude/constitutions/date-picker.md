@@ -4,7 +4,7 @@ constitution_id: date-picker
 constitution_name: Sanring Headless Date/Calendar Engine
 status: active           # draft | active | superseded | archived
 owner: jack755051
-last_updated: 2026-07-22  # Decision 15 追加（Time-of-Day 作為複合維度、R9、§4 時間調整）
+last_updated: 2026-12-07  # Decision 16 追加（日粒度文字格式化／解析 helper、opt-in min/max 邊界 API；修訂 §1 字串排除項與 §9 Zero Opinion）
 scope: date-picker-engine     # Angular headless calendar/date-picker 核心引擎
 related_prds: [date-picker, date-picker-widget]
 supersedes:
@@ -29,6 +29,7 @@ supersedes:
 - **明確不在這個領域內的問題**：
   - **非公曆曆法系統**：本引擎專注於標準公曆（Gregorian calendar），明確排除農曆、伊斯蘭曆、佛曆等多重曆法的轉換與渲染支援。
   - **字串解析與格式化 (String Parsing & Formatting)**：本引擎的輸入與輸出只接受且只吐出標準 JavaScript `Date` 物件。將後端 `YYYY-MM-DD` 字串轉為 `Date`，或將選取結果格式化顯示在 Input 上的職責，明確歸屬於外層應用與狀態容器，引擎內部不包裝任何字串處理邏輯。
+    > **⚠️ 2026-12-07 更新（見 §7 Decision 16）**：本條**部分修訂**。引擎（`CalendarEngine` 狀態機）的輸入輸出仍只認 `Date`，不接受字串；但套件額外提供兩個**獨立、opt-in 的純函式** `formatDateText(date, pattern)` 與 `parseDateText(text, pattern, { min, max, disabled })`，只處理數字型日期 pattern（`yyyy`／`MM`／`M`／`dd`／`d` 加字面分隔符），供打字型日期欄位使用。月名／星期名等語系文字格式化、時間 token、時區處理仍不在範圍內。原文保留供歷史追溯，**現況以 Decision 16 為準**。
   - **跨時區動態換算**：引擎不負責時區偏移量的計算。引擎永遠信任並依賴傳入 `Date` 物件所帶有的本地系統時區（Local Timezone），不做任何 UTC 強制轉換。
   - **年份 / 十年層級高階曆法檢視**（AI 提案・使用者拍板延伸，T2，見 §7 Decision 8）：Year View（12 個月總覽）與 Decade View 的曆法運算與狀態機不在本引擎服務範圍內。多月並排網格輸出（同時渲染多個相鄰月份）則明確在服務範圍內，屬於業務剛需（如 Range 模式下常見的雙月並排場景）。
     > **⚠️ 2026-07-15 更新（見 §7 Decision 12）**：本條「年份/十年層級高階曆法檢視不在服務範圍內」的**永久排除判斷已被 Decision 12 推翻**——Month-picker / Year-picker / Quarter-picker 三項已重新拍板納入服務範圍（見 Decision 12）。原文保留供歷史追溯，**現況以 Decision 12 為準**。
@@ -398,6 +399,26 @@ supersedes:
 
 - **註記**：Draft/Confirm 機制與 guard hook 的具體型別命名、precision granularity 參數形狀（enum vs numeric step）、engine 架構落地方式（併入既有 `CalendarEngine`/`GranularityPickerEngine` 或獨立模組，比照 Decision 12 `GranularityPickerEngine` 先例）、時/分是否新增 Glossary 正式術語——皆屬技術實作細節，留待 PRD/ADR 階段定義，不寫入憲法（比照 Decision 12 先例，本次不新增 Glossary 術語）。
 
+### Decision 16: 日粒度補齊打字型日期欄位所需能力——文字格式化／解析 helper 與 opt-in min/max 邊界（使用者拍板，T1，2026-12-07 delta）
+
+- **決策**：
+  1. **文字格式化／解析 helper**：套件提供獨立純函式 `formatDateText(date, pattern = 'yyyy/MM/dd')` 與 `parseDateText(text, pattern, { min?, max?, disabled? })`，回傳 `{ date, error: null | 'invalid' | 'min' | 'max' | 'disabled' }`。只支援數字型 token（`yyyy`、`MM`、`M`、`dd`、`d`），其他字元為字面分隔符；拒絕不存在的日期（如 2026/02/30）；無 DOM 依賴。
+  2. **引擎本體不變**：`CalendarEngine` 的輸入輸出仍只認 `Date`；helper 不被引擎內部呼叫，消費端自行選用（opt-in）。
+  3. **opt-in min/max**：`CalendarEngine.setMinDate()`／`setMaxDate()`（含頭尾、日粒度）；未設定時行為與先前完全相同（零立場）。範圍外日期 `isDisabled = true`，與 Disabled Dates matcher OR 合併；既有選取落在範圍外即清除（I2）；鍵盤焦點夾在邊界內；新增 `minDate`／`maxDate`／`canGoPrevMonth`／`canGoNextMonth` 狀態、`setFocusedDate()`，以及純函式 `isWithinBounds()`／`clampToBounds()`。
+  4. **語系預設**：提供 `CALENDAR_LOCALE_ZH_HANT_TW`、`CALENDAR_LOCALE_EN`、`calendarLocaleFor(tag)`（不認得的語系回傳 `null`）與 `withWeekStartsOn()`，皆為 opt-in 常數；`CALENDAR_LOCALE` token 仍然沒有預設值，I4／Decision 7「完全外部注入」原則不變。
+  5. 月／季／年粒度與時/分（Decision 12、15）的行為與 API 不受影響。
+
+- **理由**（使用者決策，T1，2026-12-07）：
+  > 到 sanring-ui 上游補日粒度與輸入框後再換。
+
+  補充脈絡：sanring-ui 的服務對象（§1 點名）需要可打字的 docked 日期輸入框（`sanring-date-field`）。若字串解析與邊界判斷各自散落在每個消費端，會重複實作且難以保證與引擎 Disabled 判斷一致（R7／Decision 13 一致性精神）；集中在上游以 opt-in 形式提供，既不改變引擎「只認 `Date`」的核心契約，也不讓引擎擁有自己的邊界意志。
+
+- **替代方案（拒絕）**：
+  - 選項「維持原 §1／§9，由每個消費端自行處理字串與 min/max」——拒絕，理由同上：重複實作、與 Disabled 判斷不一致的風險。
+  - 選項「引擎直接接受字串輸入／輸出」——拒絕，引擎契約仍只認 `Date`，字串處理以獨立 helper 提供。
+
+- **註記**：具體型別與 API 表見 README 與 `.changeset/calendar-day-field-helpers.md`；本決策對應 `@sanring/date-picker-core` 0.6.0（minor，向下相容）。
+
 ## 8. 取消 / 沖銷 / 退回的規矩 (Reversal Semantics)
 
 - **清空選取（Clear Selection）**：屬於完全合法的業務事件。系統必須允許使用者（或外部 API）觸發清空指令，這會將 `selectedDate` 重置為 `null` 或未選取狀態。**核心約束**：清空選取絕對不能連帶重置 `viewDate`（即日曆畫面不能因為清空而擅自跳回預設月份或今天）。
@@ -410,6 +431,7 @@ supersedes:
   - 後備機制：只有在外殼未明確提供此基準時，引擎才會退而求其次，讀取當前執行環境的 `new Date()` 作為「今天」。
   - 引擎邊界（免責聲明）：引擎內部絕對不實作任何 SSR 偵測或 Hydration 延遲補償機制。解決伺服器與客戶端時區不一致的職責，完全歸屬於呼叫端（應用程式開發者）。
 - **預設邊界的「零立場」（Zero Opinion）**：本引擎內建零業務立場。預設情況下，時間軸是無限的，沒有「不能選取過去」或「不能選取週末」的內建規則。系統將所有的時效性判斷與邊界限制（如 `minDate`、`maxDate`）100% 委派給外殼透過 Disabled Dates API 來決定。引擎只負責執行「判斷該日期是否落在傳入的禁用規則中」，不擁有自己的時間邊界意志。
+  > **⚠️ 2026-12-07 更新（見 §7 Decision 16）**：本條**部分修訂**。「零立場」仍成立——預設沒有任何邊界、沒有「不能選過去」等內建規則；但 `minDate`／`maxDate` 不再「100% 只能」透過 Disabled Dates API 表達：`CalendarEngine` 新增 **opt-in** 的 `setMinDate()`／`setMaxDate()`（含頭尾、日粒度），由外殼明確傳入才生效。範圍外的日期 `isDisabled = true`，與 Disabled Dates matcher 以 OR 合併（R4 統一匹配精神不變）；既有選取落在範圍外會被清除（I2）；鍵盤焦點停在邊界；並提供 `minDate`／`maxDate`／`canGoPrevMonth`／`canGoNextMonth` 狀態與純函式 `isWithinBounds()`／`clampToBounds()`。邊界的值仍 100% 由外殼決定，引擎不擁有自己的邊界意志。原文保留供歷史追溯，**現況以 Decision 16 為準**。
 - **時/分同樣不做時區猜測（AI 提案・使用者拍板，T2，見 §7 Decision 15，2026-07-22 delta）**：時/分調整的輸出值比照日期分量的本地時區信任原則（見 §1 跨時區動態換算排除項）——不做任何時區猜測或 UTC 強制轉換，永遠信任傳入 `Date` 物件所帶有的本地系統時區。
 
 ## 10. 開放問題 (Open Questions)
@@ -426,6 +448,7 @@ supersedes:
 > - 程式化寫值與 Disabled/狀態機的合法性一致性（2026-07-16 delta）→ §3 R7 / §4 程式化寫值 / §7 Decision 13
 > - Range 天數上下限限制（2026-07-16 delta）→ §3 R8 / §4 Range Selection / §7 Decision 14
 > - 時/分（Time-of-Day）作為複合維度、Draft/Confirm 機制、獨立 guard hook（2026-07-22 delta）→ §1 / §3 R9 / §4 時間調整 / §7 Decision 15 / §9
+> - 日粒度文字格式化／解析 helper、opt-in min/max 邊界（2026-12-07 delta）→ §1 / §7 Decision 16 / §9
 >
 > 若後續實作或 PRD 階段浮現新的業務規則問題，回來這個章節新增 TODO。
 
