@@ -32,5 +32,6 @@ for (const { project, dist } of packages) {
     continue;
   }
 
-  execSync(`npm publish ${dist} --access public`, { stdio: 'inherit' });
+  // 加 ./：npm 會把 dist/xxx 當成 GitHub 簡寫（github.com/dist/xxx）而改走 git，發版失敗。
+  execSync(`npm publish ./${dist} --access public`, { stdio: 'inherit' });
 }
