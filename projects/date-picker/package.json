@@ -22,7 +22,7 @@
   "dependencies": {
     "@sanring/date-picker-core": "^0.6.0",
     "date-fns": "^4.4.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.9.1"
   },
   "sideEffects": [
     "*.css"
